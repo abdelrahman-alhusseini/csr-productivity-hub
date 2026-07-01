@@ -1,0 +1,12 @@
+{
+  "name": "CSR Productivity Hub",
+  "short_name": "CSR Hub",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0B3A75",
+  "description": "CSR Productivity and Sales Tracking Hub demo.",
+  "orientation": "portrait-primary",
+  "prefer_related_applications": false,
+  "icons": []
+}

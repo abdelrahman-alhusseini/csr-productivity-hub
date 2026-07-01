@@ -1,0 +1,15 @@
+name: csr_productivity_hub_demo
+description: A Flutter demo for a CSR Productivity & Sales Tracking Hub.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  url_launcher: ^6.3.1
+
+flutter:
+  uses-material-design: true
