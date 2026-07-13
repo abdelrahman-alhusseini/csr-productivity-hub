@@ -4,7 +4,7 @@ const emailTemplates = [
   TemplateOption(
     title: 'Membership Cancellation Request',
     description: 'Send to Membership Team when a customer wants to cancel a membership.',
-    to: 'Membership Team',
+    to: 'memberships@michaelandson.com',
     fields: ['Customer Name', 'Location Link', 'Agent Name'],
   ),
   TemplateOption(

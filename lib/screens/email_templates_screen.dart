@@ -60,6 +60,45 @@ class _EmailTemplatesScreenState extends State<EmailTemplatesScreen> {
 
   String get _agentName => _optionalValue('Agent Name');
 
+
+  bool _isOptionalField(String field) {
+    final lower = field.toLowerCase();
+    return lower.contains('optional') || lower == 'agent name' || lower.contains('additional notes');
+  }
+
+  List<String> get _missingRequiredFields {
+    final missing = <String>[];
+
+    for (final field in selected.fields) {
+      if (_isOptionalField(field)) continue;
+
+      if (field.toLowerCase().contains('business unit')) {
+        if (selectedBusinessUnit == null) {
+          missing.add(field);
+        }
+        continue;
+      }
+
+      if ((controllers[field]?.text.trim() ?? '').isEmpty) {
+        missing.add(field);
+      }
+    }
+
+    return missing;
+  }
+
+  bool _validateRequiredFields() {
+    final missing = _missingRequiredFields;
+    if (missing.isEmpty) return true;
+
+    final display = missing.take(4).join(', ');
+    final extra = missing.length > 4 ? ' +${missing.length - 4} more' : '';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Complete required fields first: $display$extra')),
+    );
+    return false;
+  }
+
   String get _closing {
     if (_agentName.isEmpty) return 'Thank you,';
     return 'Thank you,\n$_agentName';
@@ -68,6 +107,12 @@ class _EmailTemplatesScreenState extends State<EmailTemplatesScreen> {
   String get generatedTo {
     if (_manualToEmail.isNotEmpty) {
       return _manualToEmail;
+    }
+
+    // Any template addressed to the Membership Team should use the real
+    // Memberships inbox, not a placeholder display name.
+    if (selected.to.toLowerCase().contains('membership team')) {
+      return 'memberships@michaelandson.com';
     }
 
     if (_usesBusinessUnitContact()) {
@@ -416,16 +461,18 @@ Subject: $generatedSubject
 $generatedEmail''';
 
   void _copyOutput() {
+    if (!_validateRequiredFields()) return;
     Clipboard.setData(ClipboardData(text: fullEmailOutput));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Email copied to clipboard')),
+      const SnackBar(content: Text('Full email copied successfully.')),
     );
   }
 
   void _copyBodyOnly() {
+    if (!_validateRequiredFields()) return;
     Clipboard.setData(ClipboardData(text: generatedEmail));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Email body copied to clipboard')),
+      const SnackBar(content: Text('Email body copied successfully.')),
     );
   }
 
@@ -451,6 +498,7 @@ $generatedEmail''';
   }
 
   Future<void> _openInEmailApp() async {
+    if (!_validateRequiredFields()) return;
     final toRecipients = _validEmailRecipients(generatedTo);
 
     if (toRecipients.isEmpty) {
@@ -520,17 +568,26 @@ $generatedEmail''';
           const SizedBox(height: 18),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.blueSoft,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFD6E4FF)),
+              color: AppColors.yellowSoft,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.yellow.withOpacity(.45)),
             ),
-            child: Text(
-              _usesBusinessUnitContact()
-                  ? 'Choose the business unit and fill the fields. The tool will pull the correct department email from the contact sheet.'
-                  : 'Fill the fields below. The tool will generate the To, CC, subject, and email body in the company format.',
-              style: const TextStyle(color: AppColors.navy, fontWeight: FontWeight.w700),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.lightbulb_outline_rounded, color: AppColors.yellow, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    _usesBusinessUnitContact()
+                        ? 'Choose the business unit and fill the fields. The tool will pull the correct department email from the contact sheet.'
+                        : 'Fill the fields below. The tool will generate the To, CC, subject, and email body in the company format.',
+                    style: const TextStyle(color: AppColors.text, fontWeight: FontWeight.w800, height: 1.35),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 18),
@@ -599,11 +656,11 @@ $generatedEmail''';
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.card,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: AppColors.border),
           boxShadow: const [
-            BoxShadow(color: Color(0x08000000), blurRadius: 10, offset: Offset(0, 4)),
+            BoxShadow(color: Color(0x26000000), blurRadius: 14, offset: Offset(0, 6)),
           ],
         ),
         child: Row(
@@ -719,6 +776,10 @@ $generatedEmail''';
         children: [
           const Text('Generated Email', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
           const SizedBox(height: 14),
+          if (_missingRequiredFields.isNotEmpty) ...[
+            _missingFieldsBanner(_missingRequiredFields),
+            const SizedBox(height: 12),
+          ],
           if (_usesBusinessUnitContact()) ...[
             _businessUnitPreview(),
             const SizedBox(height: 12),
@@ -731,9 +792,28 @@ $generatedEmail''';
           const SizedBox(height: 14),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(14)),
-            child: SelectableText(generatedEmail, style: const TextStyle(height: 1.5)),
+            constraints: const BoxConstraints(minHeight: 240, maxHeight: 430),
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: AppColors.deepNavy,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Scrollbar(
+              thumbVisibility: true,
+              child: SingleChildScrollView(
+                child: SelectableText(
+                  generatedEmail,
+                  style: const TextStyle(
+                    color: AppColors.text,
+                    fontSize: 14.5,
+                    height: 1.55,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: .1,
+                  ),
+                ),
+              ),
+            ),
           ),
           const SizedBox(height: 14),
           Wrap(
@@ -751,21 +831,47 @@ $generatedEmail''';
     );
   }
 
+
+  Widget _missingFieldsBanner(List<String> fields) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.orangeSoft,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.orange.withOpacity(.55)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.warning_amber_rounded, color: AppColors.orange, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Required before sending/copying: ${fields.join(', ')}',
+              style: const TextStyle(color: AppColors.text, height: 1.35, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _businessUnitPreview() {
     final contact = selectedBusinessUnit;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFECFDF5),
+        color: AppColors.greenSoft,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFBBF7D0)),
+        border: Border.all(color: AppColors.green.withOpacity(.45)),
       ),
       child: Text(
         contact == null
             ? 'Business unit contact: not selected yet'
             : 'Business unit contact: ${contact.businessUnit}\nEmail: ${contact.email}${contact.title.isEmpty ? '' : '\nTitle: ${contact.title}'}',
-        style: const TextStyle(color: Color(0xFF065F46), fontWeight: FontWeight.w700, height: 1.35),
+        style: const TextStyle(color: AppColors.text, fontWeight: FontWeight.w700, height: 1.35),
       ),
     );
   }
@@ -775,7 +881,7 @@ $generatedEmail''';
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.border),
       ),
@@ -829,11 +935,17 @@ class _SearchDialogState<T> extends State<_SearchDialog<T>> {
     super.dispose();
   }
 
-  void _pickItem(T item) {
-    // Important for Flutter Web: release the search TextField focus before
-    // closing the dialog. This prevents the search input from trapping clicks.
+  void _closeDialog() {
     FocusManager.instance.primaryFocus?.unfocus();
-    Navigator.pop(context, item);
+    Navigator.of(context).pop();
+  }
+
+  void _pickItem(T item) {
+    // Flutter Web sometimes keeps the TextField focused after typing and the
+    // first click outside the field only releases focus. Using pointer-down on
+    // the list item makes the selection happen immediately without needing Tab.
+    FocusManager.instance.primaryFocus?.unfocus();
+    Navigator.of(context).pop(item);
   }
 
   @override
@@ -843,142 +955,199 @@ class _SearchDialogState<T> extends State<_SearchDialog<T>> {
         : widget.items.where((item) => widget.matches(item, query.trim())).toList();
 
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 620, maxHeight: 680),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        widget.title,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.navy,
-                        ),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      backgroundColor: AppColors.navy,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 620, maxHeight: 700),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.text,
                       ),
                     ),
-                    IconButton(
-                      onPressed: () {
-                        FocusManager.instance.primaryFocus?.unfocus();
-                        Navigator.pop(context);
-                      },
-                      icon: const Icon(Icons.close_rounded),
+                  ),
+                  Listener(
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: (_) => _closeDialog(),
+                    child: const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: Icon(Icons.close_rounded, color: AppColors.text, size: 26),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _searchController,
+                focusNode: _searchFocusNode,
+                autofocus: false,
+                textInputAction: TextInputAction.search,
+                style: const TextStyle(color: AppColors.text, fontWeight: FontWeight.w700),
+                cursorColor: AppColors.yellow,
+                onChanged: (value) => setState(() => query = value),
+                onSubmitted: (_) {
+                  if (filtered.isNotEmpty) _pickItem(filtered.first);
+                },
+                onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+                decoration: InputDecoration(
+                  hintText: widget.hintText,
+                  prefixIcon: const Icon(Icons.search_rounded, color: AppColors.muted),
+                  suffixIcon: query.isEmpty
+                      ? null
+                      : Listener(
+                          behavior: HitTestBehavior.opaque,
+                          onPointerDown: (_) {
+                            _searchController.clear();
+                            setState(() => query = '');
+                            _searchFocusNode.requestFocus();
+                          },
+                          child: const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: Icon(Icons.close_rounded, color: AppColors.muted),
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Expanded(
+                child: filtered.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'No results found',
+                          style: TextStyle(
+                            color: AppColors.muted,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      )
+                    : Scrollbar(
+                        thumbVisibility: true,
+                        child: ListView.separated(
+                          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                          itemCount: filtered.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 10),
+                          itemBuilder: (context, index) {
+                            final item = filtered[index];
+                            final isSelected = item == widget.selected;
+
+                            return _SearchResultTile(
+                              title: widget.itemTitle(item),
+                              subtitle: widget.itemSubtitle(item),
+                              isSelected: isSelected,
+                              onPick: () => _pickItem(item),
+                            );
+                          },
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SearchResultTile extends StatefulWidget {
+  const _SearchResultTile({
+    required this.title,
+    required this.subtitle,
+    required this.isSelected,
+    required this.onPick,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool isSelected;
+  final VoidCallback onPick;
+
+  @override
+  State<_SearchResultTile> createState() => _SearchResultTileState();
+}
+
+class _SearchResultTileState extends State<_SearchResultTile> {
+  bool hovering = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = widget.isSelected
+        ? AppColors.yellowSoft
+        : hovering
+            ? AppColors.cardHover
+            : AppColors.card;
+    final borderColor = widget.isSelected
+        ? AppColors.yellow
+        : hovering
+            ? AppColors.muted2
+            : AppColors.border;
+
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (_) => widget.onPick(),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => hovering = true),
+        onExit: (_) => setState(() => hovering = false),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: borderColor, width: widget.isSelected ? 1.4 : 1),
+            boxShadow: hovering
+                ? const [BoxShadow(color: Color(0x26000000), blurRadius: 16, offset: Offset(0, 8))]
+                : null,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.text,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      widget.subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 12.5,
+                        height: 1.25,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _searchController,
-                  focusNode: _searchFocusNode,
-                  autofocus: false,
-                  textInputAction: TextInputAction.search,
-                  onChanged: (value) => setState(() => query = value),
-                  onSubmitted: (_) {
-                    if (filtered.isNotEmpty) _pickItem(filtered.first);
-                  },
-                  onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-                  decoration: InputDecoration(
-                    hintText: widget.hintText,
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: query.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Clear search',
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => query = '');
-                              _searchFocusNode.requestFocus();
-                            },
-                            icon: const Icon(Icons.close_rounded),
-                          ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Expanded(
-                  child: filtered.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'No results found',
-                            style: TextStyle(
-                              color: AppColors.muted,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        )
-                      : Scrollbar(
-                          thumbVisibility: true,
-                          child: ListView.separated(
-                            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                            itemCount: filtered.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 8),
-                            itemBuilder: (context, index) {
-                              final item = filtered[index];
-                              final isSelected = item == widget.selected;
-
-                              return Material(
-                                color: Colors.transparent,
-                                borderRadius: BorderRadius.circular(14),
-                                child: InkWell(
-                                  onTap: () => _pickItem(item),
-                                  borderRadius: BorderRadius.circular(14),
-                                  child: Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                                    decoration: BoxDecoration(
-                                      color: isSelected ? AppColors.blueSoft : const Color(0xFFF8FAFC),
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(color: isSelected ? AppColors.blue : AppColors.border),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                widget.itemTitle(item),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w900,
-                                                  color: AppColors.text,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 3),
-                                              Text(
-                                                widget.itemSubtitle(item),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  color: AppColors.muted,
-                                                  fontSize: 12,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        if (isSelected) const Icon(Icons.check_circle_rounded, color: AppColors.blue),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 10),
+              if (widget.isSelected)
+                const Icon(Icons.check_circle_rounded, color: AppColors.yellow)
+              else
+                const Icon(Icons.chevron_right_rounded, color: AppColors.muted2),
+            ],
           ),
         ),
       ),

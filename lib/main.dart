@@ -15,7 +15,7 @@ class CsrHubApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'CSR Productivity Hub',
-      theme: AppTheme.lightTheme,
+      theme: AppTheme.darkTheme,
       home: const HomeShell(),
     );
   }

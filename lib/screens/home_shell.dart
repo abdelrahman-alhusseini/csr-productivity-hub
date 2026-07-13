@@ -4,6 +4,8 @@ import '../services/cross_sell_store.dart';
 import '../theme/app_theme.dart';
 import 'add_cross_sell_screen.dart';
 import 'dashboard_screen.dart';
+import 'demo_overview_screen.dart';
+import 'booking_path_map_screen.dart';
 import 'email_templates_screen.dart';
 import 'my_cross_sells_screen.dart';
 import 'reports_screen.dart';
@@ -11,10 +13,12 @@ import 'ticket_templates_screen.dart';
 import 'validate_cross_sells_screen.dart';
 
 enum HubPage {
+  demoOverview,
   dashboard,
   myCrossSells,
   addCrossSell,
   validateCrossSells,
+  bookingPathMap,
   emailTemplates,
   ticketTemplates,
   reports,
@@ -29,10 +33,12 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   final CrossSellStore store = CrossSellStore();
-  HubPage selectedPage = HubPage.dashboard;
+  HubPage selectedPage = HubPage.demoOverview;
 
   String get pageTitle {
     switch (selectedPage) {
+      case HubPage.demoOverview:
+        return 'Demo Overview';
       case HubPage.dashboard:
         return 'Dashboard';
       case HubPage.myCrossSells:
@@ -41,6 +47,8 @@ class _HomeShellState extends State<HomeShell> {
         return 'Add Cross-Sell';
       case HubPage.validateCrossSells:
         return 'Validate Cross-Sells';
+      case HubPage.bookingPathMap:
+        return 'Booking Path Map';
       case HubPage.emailTemplates:
         return 'Email Templates';
       case HubPage.ticketTemplates:
@@ -84,6 +92,8 @@ class _HomeShellState extends State<HomeShell> {
 
   Widget _buildPage() {
     switch (selectedPage) {
+      case HubPage.demoOverview:
+        return const DemoOverviewScreen();
       case HubPage.dashboard:
         return DashboardScreen(store: store, goToAdd: () => setState(() => selectedPage = HubPage.addCrossSell));
       case HubPage.myCrossSells:
@@ -92,6 +102,8 @@ class _HomeShellState extends State<HomeShell> {
         return AddCrossSellScreen(store: store, onSaved: () => setState(() => selectedPage = HubPage.myCrossSells));
       case HubPage.validateCrossSells:
         return ValidateCrossSellsScreen(store: store);
+      case HubPage.bookingPathMap:
+        return const BookingPathMapScreen();
       case HubPage.emailTemplates:
         return const EmailTemplatesScreen();
       case HubPage.ticketTemplates:
@@ -113,14 +125,14 @@ class _TopBar extends StatelessWidget {
       height: 74,
       padding: const EdgeInsets.symmetric(horizontal: 24),
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: AppColors.navy,
         border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
       child: Row(
         children: [
           Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.text)),
           const Spacer(),
-          const CircleAvatar(backgroundColor: AppColors.blueSoft, child: Icon(Icons.person, color: AppColors.blue)),
+          const CircleAvatar(backgroundColor: AppColors.blueSoft, child: Icon(Icons.person, color: AppColors.text)),
           const SizedBox(width: 10),
           const Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -146,7 +158,14 @@ class _Sidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: 255,
-      color: AppColors.deepNavy,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [AppColors.navy, AppColors.deepNavy],
+        ),
+        border: Border(right: BorderSide(color: AppColors.border)),
+      ),
       child: Column(
         children: [
           Container(
@@ -154,7 +173,7 @@ class _Sidebar extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 18),
             child: const Row(
               children: [
-                CircleAvatar(backgroundColor: AppColors.blue, child: Icon(Icons.hub, color: Colors.white)),
+                CircleAvatar(backgroundColor: AppColors.yellow, child: Icon(Icons.hub, color: AppColors.deepNavy)),
                 SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -169,10 +188,12 @@ class _Sidebar extends StatelessWidget {
               ],
             ),
           ),
+          _NavItem(icon: Icons.auto_awesome_rounded, label: 'Demo Overview', page: HubPage.demoOverview, selected: selectedPage == HubPage.demoOverview, onTap: onChanged),
           _NavItem(icon: Icons.dashboard_outlined, label: 'Dashboard', page: HubPage.dashboard, selected: selectedPage == HubPage.dashboard, onTap: onChanged),
           _NavItem(icon: Icons.list_alt, label: 'My Cross-Sells', page: HubPage.myCrossSells, selected: selectedPage == HubPage.myCrossSells, onTap: onChanged),
           _NavItem(icon: Icons.add_box_outlined, label: 'Add Cross-Sell', page: HubPage.addCrossSell, selected: selectedPage == HubPage.addCrossSell, onTap: onChanged),
           _NavItem(icon: Icons.verified_outlined, label: 'Validate Cross-Sells', page: HubPage.validateCrossSells, selected: selectedPage == HubPage.validateCrossSells, onTap: onChanged),
+          _NavItem(icon: Icons.account_tree_outlined, label: 'Booking Path Map', page: HubPage.bookingPathMap, selected: selectedPage == HubPage.bookingPathMap, onTap: onChanged),
           _NavItem(icon: Icons.email_outlined, label: 'Email Templates', page: HubPage.emailTemplates, selected: selectedPage == HubPage.emailTemplates, onTap: onChanged),
           _NavItem(icon: Icons.article_outlined, label: 'Ticket / Note Templates', page: HubPage.ticketTemplates, selected: selectedPage == HubPage.ticketTemplates, onTap: onChanged),
           _NavItem(icon: Icons.bar_chart, label: 'Reports', page: HubPage.reports, selected: selectedPage == HubPage.reports, onTap: onChanged),
@@ -206,14 +227,14 @@ class _NavItem extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           decoration: BoxDecoration(
-            color: selected ? AppColors.blue : Colors.transparent,
+            color: selected ? AppColors.yellowSoft : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
             children: [
-              Icon(icon, color: Colors.white, size: 20),
+              Icon(icon, color: selected ? AppColors.yellow : Colors.white, size: 20),
               const SizedBox(width: 12),
-              Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+              Expanded(child: Text(label, style: TextStyle(color: selected ? AppColors.yellow : Colors.white, fontWeight: FontWeight.w700))),
             ],
           ),
         ),
