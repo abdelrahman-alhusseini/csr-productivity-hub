@@ -1,5 +1,5 @@
-name: csr_productivity_hub_demo
-description: A Flutter demo for a CSR Productivity & Sales Tracking Hub.
+name: email_template_generator
+description: Standalone CSR email template generator for company-format emails.
 publish_to: 'none'
 version: 1.0.0+1
 
