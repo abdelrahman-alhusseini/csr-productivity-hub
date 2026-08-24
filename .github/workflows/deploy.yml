@@ -18,7 +18,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout full CSR Hub
         uses: actions/checkout@v4
 
       - name: Set up Flutter
@@ -27,14 +27,31 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Install dependencies
+      - name: Install full Hub dependencies
         run: flutter pub get
 
-      - name: Build Flutter web
+      - name: Build full CSR Hub
         run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
 
-      - name: Add .nojekyll
-        run: touch build/web/.nojekyll
+      - name: Checkout standalone email template app
+        uses: actions/checkout@v4
+        with:
+          ref: email-template-standalone
+          path: standalone-email
+
+      - name: Install standalone dependencies
+        working-directory: standalone-email
+        run: flutter pub get
+
+      - name: Build standalone email template app
+        working-directory: standalone-email
+        run: flutter build web --release --base-href "/${{ github.event.repository.name }}/email-template/"
+
+      - name: Add standalone app to Pages artifact
+        run: |
+          mkdir -p build/web/email-template
+          cp -R standalone-email/build/web/. build/web/email-template/
+          touch build/web/.nojekyll
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
